@@ -1,0 +1,45 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>tikitaka · envoi des résultats</title>
+<style>body{font-family:system-ui,sans-serif;background:#14161b;color:#fff;margin:0;padding:24px}h1{font-size:26px;color:#f08a7a}
+pre{white-space:pre-wrap;font:17px system-ui;line-height:1.5}#cle{display:none}input{width:100%;font-size:16px;padding:12px;border-radius:8px;border:0;margin:10px 0}
+button{font-size:18px;padding:14px 20px;border:0;border-radius:8px;background:#f08a7a;color:#14161b;font-weight:700;width:100%}</style></head>
+<body><h1>tikitaka ⚽</h1>
+<div id="cle"><p>Première fois : colle ta clé GitHub (elle commence par <b>github_pat_</b>). Elle reste uniquement sur ce téléphone.</p>
+<input id="j" placeholder="github_pat_..." autocomplete="off"><button onclick="localStorage.setItem('tikitaka_jeton',document.getElementById('j').value.trim());location.reload()">Enregistrer et envoyer</button></div>
+<pre id="t"></pre>
+<script>
+(async()=>{
+const D='autotunemanloser-gif/tikitaka-auto',H='api-dofa.fff.fr';
+let T=localStorage.getItem('tikitaka_jeton');
+if(!T){document.getElementById('cle').style.display='block';return;}
+document.getElementById('t').textContent='Collecte en cours, ne ferme pas la page...\n';
+const L=s=>{document.getElementById('t').textContent+=s+'\n'};
+const P=ms=>new Promise(r=>setTimeout(r,ms));
+const F=async u=>{u='https://'+H+u;for(let e=1;;e++){try{await P(150);const r=await fetch(u,{headers:{accept:'application/json'}});if(!r.ok)throw r.status;const j=await r.json();return j['hydra:member']||(Array.isArray(j)?j:[j]);}catch(x){if(e>=3)throw 'FFF '+u+' : '+x;await P(3000*e);}}};
+const G=async(m,c,b)=>{const r=await fetch('https://api.github.com/repos/'+D+'/'+c,{method:m,headers:{Authorization:'Bearer '+T,Accept:'application/vnd.github+json'},body:b?JSON.stringify(b):undefined});if(!r.ok){if(r.status==401)localStorage.removeItem('tikitaka_jeton');throw 'GitHub '+c+' : '+r.status;}return r.json();};
+const b64d=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)));
+const b64e=s=>{const u=new TextEncoder().encode(s);let o='';for(let i=0;i<u.length;i+=8192)o+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(o);};
+try{
+const cfg=JSON.parse(b64d((await G('GET','contents/config/championnats.json')).content));
+const logos={};const eq=t=>{if(!t)return null;const c=t.club||{};if(c.logo)logos[c.cl_no]=c.logo;return{nom:t.short_name,num:t.code,club:c.cl_no};};
+const comps=[];
+for(const ch of cfg.championnats){const poules=[];
+ for(const ph of await F(`/api/compets/${ch.cp}/phases`))for(const g of ph.groups){
+  const b=`/api/compets/${ch.cp}/phases/${ph.number}/poules/${g.stage_number}`;const ms=[];let nom='';
+  for(let p=1;p<=12;p++){const lot=await F(b+'/matchs?page='+p);for(const m of lot){if(!m.ma_no)continue;nom=nom||(m.poule&&m.poule.name)||'';
+   ms.push({id:m.ma_no,j:m.poule_journee&&m.poule_journee.number,date:String(m.date).slice(0,10),heure:m.time,statut:m.status,etat:m.status_label,reporte:m.seems_postponed,dom:eq(m.home),ext:eq(m.away),bd:m.home_score,be:m.away_score,fd:m.home_is_forfeit,fe:m.away_is_forfeit});}
+   if(lot.length<30)break;}
+  const cl=(await F(b+'/classement_journees')).filter(e=>e.rank!=null).map(e=>({rang:e.rank,nom:e.equipe.short_name,num:e.equipe.code,club:e.equipe.club.cl_no,pts:e.point_count,j:e.total_games_count,g:e.won_games_count,n:e.draw_games_count,p:e.lost_games_count,bp:e.goals_for_count,bc:e.goals_against_count,journee:e.cj_no}));
+  poules.push({phase:ph.number,poule:g.stage_number,nom_poule:nom,matchs:ms,classement:cl});}
+ comps.push({cp:ch.cp,nom:ch.nom,poules});L('✓ '+ch.nom+' : '+poules.length+' poule(s)');}
+const clubs=JSON.parse(localStorage.getItem('tikitaka_clubs')||'{}');
+for(const id in logos){if(!clubs[id]){try{const c=(await F('/api/clubs/'+id))[0];clubs[id]={nom:c.name,logo:c.logo};}catch(x){clubs[id]={nom:null,logo:null};}}if(!clubs[id].logo)clubs[id].logo=logos[id];}
+localStorage.setItem('tikitaka_clubs',JSON.stringify(clubs));
+const json=JSON.stringify({genere:new Date().toISOString(),source:'navigateur',competitions:comps,clubs});
+let sha;try{sha=(await G('GET','contents/data/fff.json')).sha;}catch(x){}
+await G('PUT','contents/data/fff.json',{message:'Données FFF ('+new Date().toLocaleString('fr-FR')+')',content:b64e(json),sha});
+L('\n✅ C\'est envoyé ! Les vidéos vont être préparées. Tu peux fermer la page.');
+}catch(x){L('\n❌ Erreur : '+x+'\nEnvoie une capture à Claude.');}
+})();
+
+</script></body></html>
